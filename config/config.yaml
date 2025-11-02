@@ -1,0 +1,82 @@
+# LLM Fine-Tuning Configuration
+# Modify these parameters based on your use case and hardware
+
+model:
+  name: "meta-llama/Llama-2-7b-hf"  # Base model from HuggingFace
+  # Alternatives: "tiiuae/falcon-7b", "mistralai/Mistral-7B-v0.1"
+  cache_dir: "./cache"
+  trust_remote_code: true
+  load_in_8bit: false
+  load_in_4bit: true  # Use 4-bit quantization for memory efficiency
+
+lora:
+  r: 16  # LoRA rank
+  lora_alpha: 32  # LoRA alpha parameter
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
+  lora_dropout: 0.05
+  bias: "none"
+  task_type: "CAUSAL_LM"
+
+training:
+  output_dir: "./outputs"
+  num_train_epochs: 3
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 4
+  gradient_accumulation_steps: 4
+  learning_rate: 2.0e-4
+  warmup_steps: 100
+  max_steps: -1  # -1 means train for num_train_epochs
+  logging_steps: 10
+  save_steps: 500
+  eval_steps: 500
+  save_total_limit: 3
+  fp16: false
+  bf16: true  # Use bfloat16 for better stability
+  optim: "paged_adamw_8bit"
+  gradient_checkpointing: true
+  max_grad_norm: 0.3
+  weight_decay: 0.001
+  lr_scheduler_type: "cosine"
+  report_to: "wandb"  # Options: wandb, tensorboard, none
+
+data:
+  train_file: "./data/train.jsonl"
+  validation_file: "./data/validation.jsonl"
+  test_file: "./data/test.jsonl"
+  max_length: 512
+  instruction_template: "### Instruction:\n{instruction}\n\n### Input:\n{input}\n\n### Response:\n{output}"
+
+dataset:
+  # For legal summarization example
+  domain: "legal"  # Options: legal, tech_qa, medical, custom
+  preprocessing:
+    remove_duplicates: true
+    min_length: 10
+    max_length: 2048
+
+wandb:
+  project: "llm-finetuning-lora"
+  entity: null  # Your W&B username/team
+  run_name: null  # Auto-generated if null
+  tags: ["lora", "peft", "fine-tuning"]
+
+inference:
+  temperature: 0.7
+  top_p: 0.95
+  top_k: 50
+  max_new_tokens: 256
+  repetition_penalty: 1.1
+  do_sample: true
+
+api:
+  host: "0.0.0.0"
+  port: 8000
+  reload: false
+  workers: 1

@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  # Training service
+  train:
+    build:
+      context: .
+      target: training
+    volumes:
+      - ./data:/app/data
+      - ./outputs:/app/outputs
+      - ./cache:/app/cache
+      - ./config:/app/config
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+      - WANDB_API_KEY=${WANDB_API_KEY}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    command: python train.py --config config/config.yaml
+
+  # API service
+  api:
+    build:
+      context: .
+      target: inference
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./outputs:/app/outputs
+      - ./cache:/app/cache
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    command: python serve.py --model_path /app/outputs/final_model --host 0.0.0.0 --port 8000
+
+  # Data preprocessing service
+  preprocess:
+    build:
+      context: .
+      target: base
+    volumes:
+      - ./data:/app/data
+    command: python preprocess_data.py --input /app/data/raw --output_dir /app/data
